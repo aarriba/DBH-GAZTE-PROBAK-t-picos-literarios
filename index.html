@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pasapalabra: Tópicos Literarios</title>
+    <style>
+        :root {
+            --blue: #0047ab;
+            --green: #2ecc71;
+            --red: #e74c3c;
+            --yellow: #f1c40f;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-container {
+            position: relative;
+            width: 600px;
+            height: 600px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* El Rosco */
+        .rosco {
+            position: relative;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .letter {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: var(--blue);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border: 2px solid white;
+            transition: all 0.3s ease;
+            transform: translate(-50%, -50%);
+        }
+
+        .letter.active { box-shadow: 0 0 15px 5px rgba(255,255,255,0.8); border-color: black; }
+        .letter.success { background-color: var(--green); }
+        .letter.error { background-color: var(--red); }
+        .letter.skipped { background-color: var(--yellow); color: black; }
+
+        /* Panel Central */
+        .controls {
+            position: absolute;
+            width: 300px;
+            text-align: center;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .definition {
+            font-size: 0.95rem;
+            margin-bottom: 15px;
+            min-height: 80px;
+            color: #333;
+        }
+
+        input[type="text"] {
+            width: 80%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            text-transform: uppercase;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        .btn-check { background-color: var(--green); color: white; }
+        .btn-skip { background-color: var(--yellow); color: black; }
+
+        .score {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Pasapalabra: Tópicos Literarios</h1>
+
+    <div class="game-container">
+        <ul class="rosco" id="rosco"></ul>
+        
+        <div class="controls" id="game-controls">
+            <div id="info-letter" style="font-weight: bold; color: var(--blue);">Empieza por A</div>
+            <div class="definition" id="definition">Cargando pregunta...</div>
+            <input type="text" id="answer-input" placeholder="Escribe tu respuesta..." autocomplete="off">
+            <div class="buttons">
+                <button class="btn-check" onclick="checkAnswer()">Enviar</button>
+                <button class="btn-skip" onclick="skipTurn()">Pasapalabra</button>
+            </div>
+            <div class="score">
+                Aciertos: <span id="hits">0</span> | Errores: <span id="errors">0</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { letter: 'A', word: 'AMOR POST MORTEM', status: 0, desc: "Tópico que presenta el sentimiento amoroso como algo que triunfa incluso sobre la muerte." },
+            { letter: 'B', word: 'BEATUS ILLE', status: 0, desc: "Elogio de la vida campesina y sencilla, frente a las intrigas de la ciudad y la corte." },
+            { letter: 'C', word: 'CARPE DIEM', status: 0, desc: "Invitación a gozar del presente y de la juventud antes de que el tiempo nos marchite." },
+            { letter: 'D', word: 'DESCRIPTIO PUELLAE', status: 0, desc: "Descripción física idealizada de la mujer amada (cabello de oro, piel de nieve...)." },
+            { letter: 'F', word: 'FORTUNA MUTABILE', status: 0, desc: "Tópico que reflexiona sobre la suerte caprichosa, a veces representada como una rueda que gira." },
+            { letter: 'H', word: 'HOMO VIATOR', status: 0, desc: "Considera la existencia humana como un viaje o camino que el hombre debe recorrer." },
+            { letter: 'I', word: 'IGNIS AMORIS', status: 0, desc: "Concepción del amor como un fuego interior que consume al amante." },
+            { letter: 'L', word: 'LOCUS AMOENUS', status: 0, desc: "Descripción de un lugar natural idealizado: prados verdes, aguas cristalinas y brisa suave." },
+            { letter: 'M', word: 'MEMENTO MORI', status: 0, desc: "Recordatorio de que la muerte es inevitable y acecha en cualquier momento." },
+            { letter: 'O', word: 'OTIUM', status: 0, desc: "Elogio del tiempo libre dedicado al enriquecimiento espiritual y al estudio." },
+            { letter: 'P', word: 'PUER SENEX', status: 0, desc: "Figura del joven que posee la sabiduría y prudencia de un anciano." },
+            { letter: 'Q', word: 'QUOTIDIE MORIMUR', status: 0, desc: "Idea de que la vida es un proceso de morir diario; cada momento vivido es un momento menos de vida." },
+            { letter: 'R', word: 'RELIGIO AMORIS', status: 0, desc: "El amante considera a la mujer como un ser superior o divino, y se declara su vasallo." },
+            { letter: 'T', word: 'TEMPUS FUGIT', status: 0, desc: "Hace referencia al paso irrevocable del tiempo, que vuela de forma veloz." },
+            { letter: 'U', word: 'UBI SUNT', status: 0, desc: "Pregunta retórica sobre el paradero de los grandes hombres y las glorias pasadas que ya murieron." },
+            { letter: 'V', word: 'VITA FLUMEN', status: 0, desc: "Entiende la vida como un río que desemboca en el mar, que es el morir." }
+        ];
+
+        let currentIndex = 0;
+        let hits = 0;
+        let errors = 0;
+
+        function initRosco() {
+            const roscoEl = document.getElementById('rosco');
+            const total = questions.length;
+            questions.forEach((q, i) => {
+                const angle = (i * (360 / total)) - 90;
+                const radius = 220;
+                const x = 250 + radius * Math.cos(angle * Math.PI / 180);
+                const y = 250 + radius * Math.sin(angle * Math.PI / 180);
+                
+                const letterEl = document.createElement('li');
+                letterEl.className = 'letter';
+                letterEl.id = `letter-${i}`;
+                letterEl.style.left = `${x}px`;
+                letterEl.style.top = `${y}px`;
+                letterEl.innerText = q.letter;
+                roscoEl.appendChild(letterEl);
+            });
+            updateUI();
+        }
+
+        function updateUI() {
+            if (hits + errors === questions.length) {
+                document.getElementById('game-controls').innerHTML = `<h2>¡Fin del juego!</h2><p>Aciertos: ${hits}</p><p>Errores: ${errors}</p><button onclick="location.reload()">Reiniciar</button>`;
+                return;
+            }
+
+            // Buscar siguiente pregunta pendiente (status 0 o 3)
+            while (questions[currentIndex].status === 1 || questions[currentIndex].status === 2) {
+                currentIndex = (currentIndex + 1) % questions.length;
+            }
+
+            const q = questions[currentIndex];
+            document.querySelectorAll('.letter').forEach(el => el.classList.remove('active'));
+            document.getElementById(`letter-${currentIndex}`).classList.add('active');
+            document.getElementById('info-letter').innerText = `Contiene o empieza por: ${q.letter}`;
+            document.getElementById('definition').innerText = q.desc;
+            document.getElementById('answer-input').value = '';
+            document.getElementById('answer-input').focus();
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('answer-input').value.trim().toUpperCase();
+            const q = questions[currentIndex];
+            const letterEl = document.getElementById(`letter-${currentIndex}`);
+
+            if (input === q.word) {
+                q.status = 1;
+                letterEl.classList.add('success');
+                hits++;
+            } else {
+                q.status = 2;
+                letterEl.classList.add('error');
+                errors++;
+                alert(`¡Error! La respuesta correcta era: ${q.word}`);
+            }
+
+            document.getElementById('hits').innerText = hits;
+            document.getElementById('errors').innerText = errors;
+            nextQuestion();
+        }
+
+        function skipTurn() {
+            const letterEl = document.getElementById(`letter-${currentIndex}`);
+            letterEl.classList.add('skipped');
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (hits + errors < questions.length) {
+                currentIndex = (currentIndex + 1) % questions.length;
+                updateUI();
+            } else {
+                updateUI();
+            }
+        }
+
+        // Permitir Enter para enviar
+        document.getElementById('answer-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') checkAnswer();
+        });
+
+        initRosco();
+    </script>
+</body>
+</html>
